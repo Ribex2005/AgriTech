@@ -1,7 +1,7 @@
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from django.core.mail import send_mail
-from api.mongo_client import db
+from api.mongo_client import get_db
 from datetime import datetime, timedelta
 import random
 
@@ -18,6 +18,13 @@ def send_otp(request):
         return Response(
             {"message": "Email is required"},
             status=400
+        )
+
+    db = get_db()
+    if db is None:
+        return Response(
+            {"message": "Database service unavailable"},
+            status=503
         )
 
     now = datetime.utcnow()
