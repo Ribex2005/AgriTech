@@ -1,6 +1,6 @@
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
-from api.mongo_client import db
+from api.mongo_client import get_db
 from .jwt_utils import generate_token
 from datetime import datetime
 import uuid
@@ -22,10 +22,23 @@ def verify_otp(request):
             status=400
         )
 
-    # 1️⃣ Check OTP validity
+    db = get_db()
+    if db is None:
+        return Response(
+            {"message": "Database service unavailable"},
+            status=503
+        )
+
+    now = datetime.utcnow()
+
+    # Check OTP validity (and expiry if stored)
     record = db.otp_store.find_one({
         "email": email,
-        "otp": otp
+        "otp": otp,
+        "$or": [
+            {"expires_at": {"$gt": now}},
+            {"expires_at": {"$exists": False}},
+        ],
     })
 
     if not record:
@@ -34,7 +47,7 @@ def verify_otp(request):
             status=400
         )
 
-    # 2️⃣ Find or create user
+    # Find or create user
     user = db.users.find_one({"email": email})
 
     if not user:
@@ -44,12 +57,12 @@ def verify_otp(request):
             "name": name if name else email.split("@")[0],
             "language": "en",
             "is_verified": True,
-            "created_at": datetime.utcnow(),
-            "last_login": datetime.utcnow()
+            "created_at": now,
+            "last_login": now,
         }
         db.users.insert_one(user)
     else:
-        update_data = {"last_login": datetime.utcnow()}
+        update_data = {"last_login": now}
         if name:
             update_data["name"] = name
 
@@ -58,19 +71,19 @@ def verify_otp(request):
             {"$set": update_data}
         )
 
-        # 🔥 IMPORTANT: refresh user object
+        # Refresh user object
         user = db.users.find_one({"email": email})
 
-    # 3️⃣ OTP is single-use → delete
+    # OTP is single-use, so delete it
     db.otp_store.delete_many({"email": email})
 
-    # 🔥 4️⃣ GENERATE JWT TOKEN (THIS IS THE NEW PART)
+    # Generate JWT token
     token = generate_token(user["user_id"])
 
-    # 🔥 5️⃣ RETURN TOKEN + USER INFO
+    # Return token and user info
     return Response({
         "message": "Login successful",
         "user_id": user["user_id"],
         "email": email,
-        "token": token   # ⭐ VERY IMPORTANT
+        "token": token
     })
