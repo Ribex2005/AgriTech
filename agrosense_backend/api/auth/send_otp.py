@@ -29,7 +29,7 @@ def send_otp(request):
 
     now = datetime.utcnow()
 
-    # 🔍 Check if a valid OTP already exists
+    # Check if a valid OTP already exists
     existing_otp = db.otp_store.find_one({
         "email": email,
         "expires_at": {"$gt": now}
@@ -40,13 +40,13 @@ def send_otp(request):
             "message": "OTP already sent. Please wait before requesting again."
         }, status=429)
 
-    # 🔐 Generate OTP
+    # Generate OTP
     otp = generate_otp()
 
-    # 🧹 Remove old OTPs (expired or used)
+    # Remove old OTPs (expired or used)
     db.otp_store.delete_many({"email": email})
 
-    # ⏳ Store OTP (valid for 5 minutes)
+    # Store OTP (valid for 5 minutes)
     db.otp_store.insert_one({
         "email": email,
         "otp": otp,
@@ -55,7 +55,7 @@ def send_otp(request):
         "verified": False
     })
 
-    # 📧 Send OTP email (plain-text fallback + styled HTML)
+    # Send OTP email (plain-text fallback + styled HTML)
     plain_message = (
         f"AgriTech Email Verification\n\n"
         f"Your OTP Code: {otp}\n"
@@ -67,7 +67,6 @@ def send_otp(request):
     <div style="margin:0;padding:24px;background:#f4f6f8;font-family:Arial,sans-serif;color:#1f2937;">
         <div style="max-width:620px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e5e7eb;">
             <div style="background:linear-gradient(135deg,#2e7d32,#66bb6a);padding:28px 24px;text-align:center;color:#ffffff;">
-                <div style="font-size:42px;line-height:1;">🌱</div>
                 <div style="font-size:36px;font-weight:700;letter-spacing:0.2px;margin-top:6px;">AgriTech</div>
                 <div style="font-size:16px;opacity:0.95;margin-top:6px;">Email Verification</div>
             </div>
@@ -78,7 +77,7 @@ def send_otp(request):
 
                 <div style="background:#f3f4f6;border:1px solid #e5e7eb;border-radius:14px;padding:22px 16px;margin:0 auto 20px auto;max-width:470px;">
                     <div style="font-size:54px;letter-spacing:12px;font-weight:700;color:#2e7d32;line-height:1.1;">{otp}</div>
-                    <div style="margin-top:12px;font-size:16px;color:#6b7280;">⏱ Valid for 5 minutes only</div>
+                    <div style="margin-top:12px;font-size:16px;color:#6b7280;">Valid for 5 minutes only</div>
                 </div>
 
                 <p style="margin:24px 0 0 0;font-size:14px;color:#6b7280;">If you did not request this OTP, you can safely ignore this email.</p>
